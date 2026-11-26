@@ -13,6 +13,6 @@
     <key>LSUIElement</key><true/>
     <key>NSHighResolutionCapable</key><true/>
     <key>NSAppleEventsUsageDescription</key>
-    <string>NotchBar necesita controlar Música y Spotify para mostrar la canción actual y los controles de reproducción.</string>
+    <string>NotchBar necesita controlar Música, Spotify y tu navegador (para YouTube) para mostrar lo que suena y los controles de reproducción.</string>
 </dict>
 </plist>

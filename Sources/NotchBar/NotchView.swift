@@ -496,11 +496,11 @@ struct IdleView: View {
             VStack(alignment: .leading, spacing: 3) {
                 Text("Nada en reproducción")
                     .font(.system(size: 15, weight: .semibold)).foregroundStyle(.white)
-                Text("Abre una app y pon algo de música")
+                Text("Pon música o un video de YouTube")
                     .font(.system(size: 12)).foregroundStyle(.white.opacity(0.55))
             }
             Spacer()
-            ForEach(PlayerSource.allCases, id: \.self) { src in
+            ForEach(PlayerSource.musicApps, id: \.self) { src in
                 if let url = src.appURL {
                     Button { music.open(src) } label: {
                         Image(nsImage: NSWorkspace.shared.icon(forFile: url.path))

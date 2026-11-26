@@ -12,6 +12,7 @@ Pasas el ratón por el notch y se abre con una animación; lo apartas y se cierr
 
 ### Música
 - Muestra lo que suena en **Música** y **Spotify**: carátula, título y artista.
+- También reconoce **videos de YouTube** abiertos en Safari, Chrome, Arc, Brave o Edge: título, canal y miniatura. Siguiente pasa al próximo video; anterior vuelve al inicio.
 - Controles de anterior, reproducir/pausa y siguiente, y una barra de progreso en la que puedes hacer clic o arrastrar para saltar en la canción.
 - El fondo se tiñe con el **color dominante de la carátula**.
 - Con el notch cerrado y música sonando, se ensancha un poco y muestra la carátula y unas barras animadas.
@@ -45,7 +46,10 @@ La app no tiene icono en el Dock: aparece en la barra de menús, donde puedes ac
 
 ### Permisos
 
-- **Automatización:** la primera vez que suene algo, macOS preguntará si NotchBar puede controlar Música o Spotify. Si lo rechazas, puedes activarlo en Ajustes del Sistema → Privacidad y seguridad → Automatización.
+- **Automatización:** la primera vez que suene algo, macOS preguntará si NotchBar puede controlar Música, Spotify o tu navegador. Si lo rechazas, puedes activarlo en Ajustes del Sistema → Privacidad y seguridad → Automatización.
+- **YouTube (una sola vez por navegador):** el navegador tiene que permitir JavaScript desde AppleScript.
+  - Chrome, Arc, Brave, Edge: menú **Ver → Desarrollador → Permitir JavaScript desde Apple Events**.
+  - Safari: Ajustes → Avanzado → activa **Mostrar funciones para desarrolladores web**, y luego menú **Desarrollo → Permitir JavaScript desde Apple Events**.
 - La app se firma sin cuenta de desarrollador. Si la pasas a otro Mac, macOS la bloqueará la primera vez: clic derecho → **Abrir**.
 
 ## Privacidad
@@ -53,7 +57,7 @@ La app no tiene icono en el Dock: aparece en la barra de menús, donde puedes ac
 - El historial del portapapeles **solo vive mientras la app está abierta** y cada elemento se borra a las **2 horas**. Se guardan como máximo 15.
 - No guarda lo que copian los gestores de contraseñas, que marcan sus copias como privadas.
 - Las imágenes se guardan en una carpeta temporal (`~/Library/Caches/NotchBar/Clips`) que se vacía al cerrar y al abrir la app.
-- No envía nada a internet. Lo único que descarga es la carátula de Spotify.
+- No envía nada a internet. Lo único que descarga es la carátula de Spotify y la miniatura de YouTube.
 
 ## Consumo
 
@@ -70,10 +74,11 @@ Sources/NotchBar/
 ├── NotchView.swift          Interfaz (SwiftUI)
 ├── NotchShape.swift         Forma del notch
 ├── MusicManager.swift       Música y Spotify, carátula y color
+├── YouTubeBridge.swift      Videos de YouTube en el navegador
 └── ClipboardManager.swift   Historial del portapapeles
 ```
 
 ## Limitaciones
 
-- Solo reconoce **Música de Apple y Spotify**. La música que suena en un navegador no aparece.
+- Reconoce Música, Spotify y YouTube. Otros sitios (Netflix, Twitch…) y Firefox no aparecen.
 - Las barras animadas no siguen el audio real; se mueven mientras algo suena.

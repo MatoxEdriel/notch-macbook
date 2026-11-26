@@ -5,19 +5,50 @@ import SwiftUI
 enum PlayerSource: String, CaseIterable, Sendable {
     case music = "Music"
     case spotify = "Spotify"
+    case safari = "Safari"
+    case chrome = "Google Chrome"
+    case arc = "Arc"
+    case brave = "Brave Browser"
+    case edge = "Microsoft Edge"
 
     var bundleID: String {
         switch self {
         case .music: return "com.apple.Music"
         case .spotify: return "com.spotify.client"
+        case .safari: return "com.apple.Safari"
+        case .chrome: return "com.google.Chrome"
+        case .arc: return "company.thebrowser.Browser"
+        case .brave: return "com.brave.Browser"
+        case .edge: return "com.microsoft.edgemac"
         }
     }
+
+    /// Navegadores: la fuente real es una pestaña de YouTube.
+    var isBrowser: Bool { self != .music && self != .spotify }
+
+    /// Apps que se ofrecen para abrir cuando no suena nada.
+    static let musicApps: [PlayerSource] = [.music, .spotify]
 
     var isRunning: Bool {
         !NSRunningApplication.runningApplications(withBundleIdentifier: bundleID).isEmpty
     }
 
     var appURL: URL? { NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleID) }
+}
+
+enum PlayerCommand: Sendable {
+    case playPause, next, previous
+    case seek(Double)
+
+    /// Comando para Music / Spotify.
+    var appleScript: String {
+        switch self {
+        case .playPause: return "playpause"
+        case .next: return "next track"
+        case .previous: return "previous track"
+        case .seek(let s): return "set player position to \(Int(s))"
+        }
+    }
 }
 
 struct TrackSnapshot: Sendable, Equatable {
@@ -29,6 +60,7 @@ struct TrackSnapshot: Sendable, Equatable {
     var duration: Double
     var position: Double
     var artworkURL: String?
+    var videoID: String? = nil
 
     var key: String { "\(source.rawValue)|\(title)|\(artist)|\(album)" }
 }
@@ -59,6 +91,10 @@ final class ScriptRunner: @unchecked Sendable {
     func fetch(_ sources: [PlayerSource], completion: @escaping @Sendable ([TrackSnapshot]) -> Void) {
         queue.async {
             let snaps = sources.compactMap { src -> TrackSnapshot? in
+                if src.isBrowser {
+                    guard let d = self.execute(YouTubeBridge.stateScript(for: src), cached: true) else { return nil }
+                    return YouTubeBridge.parse(d, source: src)
+                }
                 guard let d = self.execute(Self.stateScript(for: src), cached: true) else { return nil }
                 return Self.parse(d, source: src)
             }
@@ -136,6 +172,7 @@ final class MusicManager: ObservableObject {
     private var position: Double = 0
     private var positionDate = Date()
     private var trackKey = ""
+    private var videoID: String?
     private var timer: Timer?
     private var timerInterval: TimeInterval?
     private let runner = ScriptRunner()
@@ -199,13 +236,14 @@ final class MusicManager: ObservableObject {
         guard let s else {
             if hasTrack {
                 source = nil; title = ""; artist = ""; album = ""
-                isPlaying = false; duration = 0; artwork = nil; trackKey = ""
+                isPlaying = false; duration = 0; artwork = nil; trackKey = ""; videoID = nil
                 accentColor = .white
                 backgroundTint = .black
             }
             return
         }
         source = s.source
+        videoID = s.videoID
         if title != s.title { title = s.title }
         if artist != s.artist { artist = s.artist }
         if album != s.album { album = s.album }
@@ -234,7 +272,7 @@ final class MusicManager: ObservableObject {
         switch s.source {
         case .music:
             runner.fetchMusicArtwork(completion: handle)
-        case .spotify:
+        default:
             guard let str = s.artworkURL, let url = URL(string: str) else { handle(nil); return }
             URLSession.shared.dataTask(with: url) { data, _, _ in handle(data) }.resume()
         }
@@ -247,18 +285,18 @@ final class MusicManager: ObservableObject {
 
 
     func playPause() {
-        send("playpause")
+        send(.playPause)
         position = elapsed(at: Date()); positionDate = Date()
         isPlaying.toggle()
         updateTimer(anyRunning: true)
     }
-    func next() { send("next track") }
-    func previous() { send("previous track") }
+    func next() { send(.next) }
+    func previous() { send(.previous) }
 
     func seek(to seconds: Double) {
         position = seconds; positionDate = Date()
         objectWillChange.send()
-        send("set player position to \(Int(seconds))")
+        send(.seek(seconds))
     }
 
     func open(_ app: PlayerSource) {
@@ -266,9 +304,15 @@ final class MusicManager: ObservableObject {
         NSWorkspace.shared.openApplication(at: url, configuration: .init())
     }
 
-    private func send(_ cmd: String) {
+    private func send(_ cmd: PlayerCommand) {
         guard let source else { return }
-        runner.command("tell application \"\(source.rawValue)\" to \(cmd)")
+        if source.isBrowser {
+            guard let id = videoID,
+                  let script = YouTubeBridge.commandScript(cmd, videoID: id, in: source) else { return }
+            runner.command(script)
+        } else {
+            runner.command("tell application \"\(source.rawValue)\" to \(cmd.appleScript)")
+        }
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { [weak self] in self?.refresh() }
     }
 }
