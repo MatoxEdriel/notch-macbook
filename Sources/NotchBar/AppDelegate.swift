@@ -6,6 +6,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private let music = MusicManager()
     private let clipboard = ClipboardManager()
     private let docker = DockerManager()
+    private let settings = AppSettings()
+    private let notes = NotesStore()
+    private let calculator = CalculatorModel()
     private var notch: NotchController?
     private var statusItem: NSStatusItem?
 
@@ -14,14 +17,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
-        notch = NotchController(music: music, clipboard: clipboard, docker: docker)
-        music.start()
-        clipboard.start()
+        notch = NotchController(music: music, clipboard: clipboard, docker: docker,
+                                notes: notes, calculator: calculator, settings: settings)
+        settings.onChange = { [weak self] in self?.applySettings() }
+        applySettings()
         setupStatusItem()
 
         NotificationCenter.default.addObserver(
             self, selector: #selector(screensChanged),
             name: NSApplication.didChangeScreenParametersNotification, object: nil)
+    }
+
+    private func applySettings() {
+        if settings.musicEnabled { music.start() } else { music.stop() }
+        if settings.clipboardEnabled { clipboard.start() } else { clipboard.stop() }
+        docker.setWatching(settings.dockerEnabled && notch?.vm.isExpanded == true)
+        notch?.vm.ensureValidTab(settings)
     }
 
     @objc private func screensChanged() {

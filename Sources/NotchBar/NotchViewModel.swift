@@ -3,7 +3,7 @@ import Combine
 
 @MainActor
 final class NotchViewModel: ObservableObject {
-    enum Tab { case music, clipboard, docker }
+    enum Tab: CaseIterable { case music, clipboard, docker, notes, calculator, settings }
 
     @Published var isExpanded = false { didSet { if isExpanded != oldValue { onExpandedChange?(isExpanded) } } }
     var onExpandedChange: ((Bool) -> Void)?
@@ -13,7 +13,18 @@ final class NotchViewModel: ObservableObject {
     @Published var notchSize: CGSize
     @Published var screenFrame: CGRect
 
-    let expandedSize = CGSize(width: 520, height: 182)
+    static let headerPadding: CGFloat = 14
+    static let cameraGap: CGFloat = 8
+    private static let minSideWidth: CGFloat = 186
+
+    var expandedSize: CGSize {
+        let needed = notchSize.width + 2 * (Self.minSideWidth + Self.cameraGap + Self.headerPadding)
+        return CGSize(width: max(520, needed), height: 182)
+    }
+
+    var headerSideWidth: CGFloat {
+        max((expandedSize.width - 2 * Self.headerPadding - notchSize.width) / 2 - Self.cameraGap, 0)
+    }
     let music: MusicManager
     private var cancellable: AnyCancellable?
 
@@ -31,6 +42,11 @@ final class NotchViewModel: ObservableObject {
         if peek != nil { return CGSize(width: notchSize.width + 190, height: notchSize.height + 56) }
         if showsLiveActivity { return CGSize(width: notchSize.width + 84, height: notchSize.height) }
         return notchSize
+    }
+
+    func ensureValidTab(_ settings: AppSettings) {
+        guard !settings.isEnabled(tab) else { return }
+        tab = Tab.allCases.first(where: settings.isEnabled) ?? .settings
     }
 
     func showPeek(_ item: ClipItem) {

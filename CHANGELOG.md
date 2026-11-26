@@ -2,6 +2,28 @@
 
 Todos los cambios notables de NotchBar se documentan aquí.
 
+## [Novedad] - 2026-11-26
+
+### Añadido
+- **Configuración (⚙):** nuevo botón junto a las pestañas para activar o apagar cada sección: Música, Portapapeles, Docker, Notas y Calculadora. Al apagar una sección desaparece su pestaña (con animación) y deja de trabajar en segundo plano. La elección se guarda.
+- **Notas:** escribe una nota y pulsa Enter para añadirla; cada nota se puede borrar. Se guardan entre sesiones.
+- **Calculadora para gastos:** escribe `120 + 45 × 2` y cada signo aparece como una pastilla naranja; el total se actualiza a la derecha con animación mientras escribes. Puedes encadenar todos los números que quieras.
+  - Enter guarda la cuenta en el historial (clic para copiar el resultado, clic derecho para quitarla); Esc la borra.
+  - `%` funciona como en una calculadora normal: `120 − 15%` = 102.
+  - Acepta `x`, `×`, `÷` y la coma como decimal.
+
+### Cambiado
+- La fila superior del notch abierto se ajusta al tamaño real del notch de cada Mac, para que ninguna pestaña quede bajo la cámara. El notch abierto es algo más ancho para que quepan todas.
+- El botón "Borrar" del portapapeles ahora es un icono de papelera junto a la fecha.
+- Limpieza de comentarios en el código.
+
+### Corregido
+- No se podía escribir en la calculadora.
+- La calculadora duplicaba los números al escribir o borrar después de un signo.
+
+### Interno
+- Tests de la calculadora (`Tests/NotchBarTests`).
+
 ## [Novedad] - 2026-11-25
 
 ### Añadido

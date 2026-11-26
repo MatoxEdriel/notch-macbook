@@ -17,9 +17,16 @@ final class NotchPanel: NSPanel {
         hidesOnDeactivate = false
         ignoresMouseEvents = true
         acceptsMouseMovedEvents = true
+        becomesKeyOnlyIfNeeded = true
     }
 
-    override var canBecomeKey: Bool { false }
+    override var canBecomeKey: Bool { true }
+
+    override func makeFirstResponder(_ responder: NSResponder?) -> Bool {
+        let ok = super.makeFirstResponder(responder)
+        if ok, !isKeyWindow, responder is NSTextField || responder is NSText { makeKey() }
+        return ok
+    }
     override var canBecomeMain: Bool { false }
 }
 
@@ -76,15 +83,19 @@ final class NotchController {
     private var monitors: [Any] = []
     private var collapseWork: DispatchWorkItem?
 
-    init(music: MusicManager, clipboard: ClipboardManager, docker: DockerManager) {
+    init(music: MusicManager, clipboard: ClipboardManager, docker: DockerManager,
+         notes: NotesStore, calculator: CalculatorModel, settings: AppSettings) {
         let (screen, notchSize) = Self.detectNotch()
         vm = NotchViewModel(music: music, notchSize: notchSize, screenFrame: screen.frame)
 
-        let host = FirstMouseHostingView(rootView: NotchView(vm: vm, music: music, clipboard: clipboard, docker: docker))
+        let host = FirstMouseHostingView(rootView: NotchView(vm: vm, music: music, clipboard: clipboard, docker: docker,
+                                                      notes: notes, calculator: calculator, settings: settings))
         host.sizingOptions = []
         panel.contentView = host
 
-        vm.onExpandedChange = { [weak docker] open in docker?.setWatching(open) }
+        vm.onExpandedChange = { [weak docker, weak settings] open in
+            docker?.setWatching(open && settings?.dockerEnabled == true)
+        }
         clipboard.onNewItem = { [weak vm] item in vm?.showPeek(item) }
 
         sensor.onEnter = { [weak self] in
@@ -159,6 +170,11 @@ final class NotchController {
     }
 
     private func collapse() {
+        if panel.isKeyWindow {
+            panel.makeFirstResponder(nil)
+            panel.orderOut(nil)
+            panel.orderFrontRegardless()
+        }
         vm.isExpanded = false
         panel.ignoresMouseEvents = true
         removeMouseMonitors()

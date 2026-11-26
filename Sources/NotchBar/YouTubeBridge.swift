@@ -1,19 +1,15 @@
 import AppKit
 
-/// Lee y controla videos de YouTube abiertos en pestañas del navegador,
-/// ejecutando JavaScript vía AppleScript. Requiere que el usuario active
-/// "Permitir JavaScript desde Apple Events" en su navegador.
 enum YouTubeBridge {
     private struct TabState: Decodable {
-        var p: Bool      // reproduciendo
-        var t: String    // título
-        var c: String    // canal
-        var d: Double    // duración (s)
-        var x: Double    // posición (s)
-        var id: String   // id del video
+        var p: Bool
+        var t: String
+        var c: String
+        var d: Double
+        var x: Double
+        var id: String
     }
 
-    // JS sin comillas dobles ni barras invertidas, para incrustarlo tal cual en AppleScript.
     private static let findVideo = """
     var pth=location.pathname;\
     if(!(pth.indexOf('/watch')===0||pth.indexOf('/shorts/')===0))return '';\
@@ -76,7 +72,6 @@ enum YouTubeBridge {
         """
     }
 
-    /// Elige la pestaña que reproduce; si ninguna, la primera con video.
     static func parse(_ d: NSAppleEventDescriptor, source: PlayerSource) -> TrackSnapshot? {
         guard d.numberOfItems > 0 else { return nil }
         let states: [TabState] = (1...d.numberOfItems).compactMap { i in

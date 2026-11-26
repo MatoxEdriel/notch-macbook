@@ -1,0 +1,46 @@
+import Foundation
+
+@MainActor
+final class AppSettings: ObservableObject {
+    @Published var musicEnabled: Bool { didSet { save(musicEnabled, Self.musicKey) } }
+    @Published var clipboardEnabled: Bool { didSet { save(clipboardEnabled, Self.clipboardKey) } }
+    @Published var dockerEnabled: Bool { didSet { save(dockerEnabled, Self.dockerKey) } }
+    @Published var notesEnabled: Bool { didSet { save(notesEnabled, Self.notesKey) } }
+    @Published var calculatorEnabled: Bool { didSet { save(calculatorEnabled, Self.calculatorKey) } }
+
+    var onChange: (() -> Void)?
+
+    private static let musicKey = "section.music.enabled"
+    private static let clipboardKey = "section.clipboard.enabled"
+    private static let dockerKey = "section.docker.enabled"
+    private static let notesKey = "section.notes.enabled"
+    private static let calculatorKey = "section.calculator.enabled"
+    private let defaults: UserDefaults
+
+    init(defaults: UserDefaults = .standard) {
+        self.defaults = defaults
+        defaults.register(defaults: [Self.musicKey: true, Self.clipboardKey: true, Self.dockerKey: true,
+                                      Self.notesKey: true, Self.calculatorKey: true])
+        musicEnabled = defaults.bool(forKey: Self.musicKey)
+        clipboardEnabled = defaults.bool(forKey: Self.clipboardKey)
+        dockerEnabled = defaults.bool(forKey: Self.dockerKey)
+        notesEnabled = defaults.bool(forKey: Self.notesKey)
+        calculatorEnabled = defaults.bool(forKey: Self.calculatorKey)
+    }
+
+    func isEnabled(_ tab: NotchViewModel.Tab) -> Bool {
+        switch tab {
+        case .music: return musicEnabled
+        case .clipboard: return clipboardEnabled
+        case .docker: return dockerEnabled
+        case .notes: return notesEnabled
+        case .calculator: return calculatorEnabled
+        case .settings: return true
+        }
+    }
+
+    private func save(_ value: Bool, _ key: String) {
+        defaults.set(value, forKey: key)
+        onChange?()
+    }
+}

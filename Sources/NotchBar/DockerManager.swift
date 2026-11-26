@@ -7,7 +7,6 @@ struct DockerContainer: Identifiable, Equatable {
     let status: String
 }
 
-/// SOLO LECTURA: consulta `docker ps` periódicamente para mostrar qué imágenes corren.
 @MainActor
 final class DockerManager: ObservableObject {
     @Published private(set) var containers: [DockerContainer] = []
@@ -23,7 +22,6 @@ final class DockerManager: ObservableObject {
         "/Applications/Docker.app/Contents/Resources/bin/docker",
     ]
 
-    /// Solo consulta Docker mientras el notch está abierto.
     func setWatching(_ on: Bool) {
         if on {
             guard timer == nil else { return }
@@ -37,7 +35,6 @@ final class DockerManager: ObservableObject {
         }
     }
 
-    /// Consulta inmediata (p. ej. al abrir la pestaña).
     func refresh() {
         guard !inFlight else { return }
         inFlight = true

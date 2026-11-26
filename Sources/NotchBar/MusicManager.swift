@@ -23,10 +23,8 @@ enum PlayerSource: String, CaseIterable, Sendable {
         }
     }
 
-    /// Navegadores: la fuente real es una pestaña de YouTube.
     var isBrowser: Bool { self != .music && self != .spotify }
 
-    /// Apps que se ofrecen para abrir cuando no suena nada.
     static let musicApps: [PlayerSource] = [.music, .spotify]
 
     var isRunning: Bool {
@@ -40,7 +38,6 @@ enum PlayerCommand: Sendable {
     case playPause, next, previous
     case seek(Double)
 
-    /// Comando para Music / Spotify.
     var appleScript: String {
         switch self {
         case .playPause: return "playpause"
@@ -176,10 +173,13 @@ final class MusicManager: ObservableObject {
     private var timer: Timer?
     private var timerInterval: TimeInterval?
     private let runner = ScriptRunner()
+    private var running = false
 
     var hasTrack: Bool { !title.isEmpty }
 
     func start() {
+        guard !running else { return }
+        running = true
         let dnc = DistributedNotificationCenter.default()
         for name in ["com.apple.Music.playerInfo", "com.spotify.client.PlaybackStateChanged"] {
             dnc.addObserver(self, selector: #selector(playerChanged), name: .init(name), object: nil)
@@ -189,6 +189,17 @@ final class MusicManager: ObservableObject {
             wnc.addObserver(self, selector: #selector(appLaunchedOrQuit(_:)), name: name, object: nil)
         }
         refresh()
+    }
+
+    func stop() {
+        guard running else { return }
+        running = false
+        DistributedNotificationCenter.default().removeObserver(self)
+        NSWorkspace.shared.notificationCenter.removeObserver(self)
+        timer?.invalidate()
+        timer = nil
+        timerInterval = nil
+        apply(nil)
     }
 
     @objc private func appLaunchedOrQuit(_ note: Notification) {
@@ -215,10 +226,12 @@ final class MusicManager: ObservableObject {
     @objc private func playerChanged() { refresh() }
 
     func refresh() {
-        let running = PlayerSource.allCases.filter(\.isRunning)
-        guard !running.isEmpty else { apply(nil); updateTimer(anyRunning: false); return }
-        runner.fetch(running) { [weak self] snaps in
+        guard running else { return }
+        let open = PlayerSource.allCases.filter(\.isRunning)
+        guard !open.isEmpty else { apply(nil); updateTimer(anyRunning: false); return }
+        runner.fetch(open) { [weak self] snaps in
             DispatchQueue.main.async {
+                guard self?.running == true else { return }
                 self?.choose(from: snaps)
                 self?.updateTimer(anyRunning: true)
             }

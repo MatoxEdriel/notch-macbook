@@ -5,13 +5,17 @@ struct NotchView: View {
     @ObservedObject var music: MusicManager
     @ObservedObject var clipboard: ClipboardManager
     @ObservedObject var docker: DockerManager
+    @ObservedObject var notes: NotesStore
+    @ObservedObject var calculator: CalculatorModel
+    @ObservedObject var settings: AppSettings
 
     var body: some View {
         let size = vm.contentSize
         VStack(spacing: 0) {
             ZStack(alignment: .top) {
                 if vm.isExpanded {
-                    ExpandedView(vm: vm, music: music, clipboard: clipboard, docker: docker)
+                    ExpandedView(vm: vm, music: music, clipboard: clipboard, docker: docker,
+                                 notes: notes, calculator: calculator, settings: settings)
                         .transition(.asymmetric(
                             insertion: .opacity.combined(with: .scale(scale: 0.85, anchor: .top))
                                 .animation(.spring(response: 0.4, dampingFraction: 0.8).delay(0.06)),
@@ -86,30 +90,69 @@ struct ExpandedView: View {
     @ObservedObject var music: MusicManager
     @ObservedObject var clipboard: ClipboardManager
     @ObservedObject var docker: DockerManager
+    @ObservedObject var notes: NotesStore
+    @ObservedObject var calculator: CalculatorModel
+    @ObservedObject var settings: AppSettings
 
     var body: some View {
         VStack(spacing: 0) {
-            HStack(spacing: 6) {
-                TabButton(symbol: "music.note", selected: vm.tab == .music) { vm.tab = .music }
-                TabButton(symbol: "doc.on.clipboard", selected: vm.tab == .clipboard) { vm.tab = .clipboard }
-                TabButton(symbol: "shippingbox", selected: vm.tab == .docker) { vm.tab = .docker; docker.refresh() }
-                if vm.tab == .clipboard && !clipboard.items.isEmpty {
-                    Button { clipboard.clear() } label: {
-                        Text("Borrar").font(.system(size: 11, weight: .medium))
-                            .foregroundStyle(.white.opacity(0.55))
-                            .padding(.horizontal, 6)
+            HStack(spacing: 0) {
+                HStack(spacing: 6) {
+                    if settings.musicEnabled {
+                        TabButton(symbol: "music.note", selected: vm.tab == .music) { vm.tab = .music }
+                            .transition(.scale(scale: 0.5).combined(with: .opacity))
                     }
-                    .buttonStyle(PressableStyle())
-                    .help("Borrar historial")
+                    if settings.clipboardEnabled {
+                        TabButton(symbol: "doc.on.clipboard", selected: vm.tab == .clipboard) { vm.tab = .clipboard }
+                            .transition(.scale(scale: 0.5).combined(with: .opacity))
+                    }
+                    if settings.dockerEnabled {
+                        TabButton(symbol: "shippingbox", selected: vm.tab == .docker) { vm.tab = .docker; docker.refresh() }
+                            .transition(.scale(scale: 0.5).combined(with: .opacity))
+                    }
+                    if settings.notesEnabled {
+                        TabButton(symbol: "note.text", selected: vm.tab == .notes) { vm.tab = .notes }
+                            .transition(.scale(scale: 0.5).combined(with: .opacity))
+                    }
+                    if settings.calculatorEnabled {
+                        TabButton(symbol: "plus.forwardslash.minus", selected: vm.tab == .calculator) { vm.tab = .calculator }
+                            .transition(.scale(scale: 0.5).combined(with: .opacity))
+                    }
+                    TabButton(symbol: "gearshape", selected: vm.tab == .settings) { vm.tab = .settings }
+                        .help("Configuración")
                 }
-                Spacer()
-                TimelineView(.everyMinute) { ctx in
-                    Text(ctx.date, format: .dateTime.weekday(.abbreviated).day().hour().minute())
+                .frame(width: vm.headerSideWidth, alignment: .leading)
+                .clipped()
+
+                Spacer(minLength: 0)
+
+                HStack(spacing: 6) {
+                    if vm.tab == .clipboard && !clipboard.items.isEmpty {
+                        Button { clipboard.clear() } label: {
+                            Image(systemName: "trash")
+                                .font(.system(size: 11, weight: .semibold))
+                                .foregroundStyle(.white.opacity(0.6))
+                                .frame(width: 26, height: 20)
+                                .background(Capsule().fill(Color.white.opacity(0.1)))
+                                .contentShape(Capsule())
+                        }
+                        .buttonStyle(PressableStyle())
+                        .help("Borrar historial")
+                        .transition(.opacity)
+                    }
+                    TimelineView(.everyMinute) { ctx in
+                        Text(ctx.date, format: .dateTime.weekday(.abbreviated).day().hour().minute())
+                    }
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(.white.opacity(0.7))
+                    .lineLimit(1)
                 }
-                .font(.system(size: 12, weight: .semibold))
-                .foregroundStyle(.white.opacity(0.7))
+                .frame(width: vm.headerSideWidth, alignment: .trailing)
             }
-            .padding(.horizontal, 14)
+            .animation(.spring(response: 0.35, dampingFraction: 0.72),
+                       value: [settings.musicEnabled, settings.clipboardEnabled, settings.dockerEnabled,
+                              settings.notesEnabled, settings.calculatorEnabled])
+            .padding(.horizontal, NotchViewModel.headerPadding)
             .frame(height: vm.notchSize.height)
 
             Group {
@@ -120,12 +163,96 @@ struct ExpandedView: View {
                     ClipboardTabView(clipboard: clipboard)
                 case .docker:
                     DockerTabView(docker: docker)
+                case .notes:
+                    NotesTabView(store: notes)
+                case .calculator:
+                    CalculatorTabView(calc: calculator)
+                case .settings:
+                    SettingsTabView(settings: settings)
                 }
             }
             .padding(.horizontal, 18)
             .padding(.bottom, 22)
             .frame(maxHeight: .infinity, alignment: .bottom)
         }
+    }
+}
+
+struct SettingsTabView: View {
+    @ObservedObject var settings: AppSettings
+
+    var body: some View {
+        LazyVGrid(columns: [GridItem(.flexible(), spacing: 18), GridItem(.flexible())], spacing: 4) {
+            SettingRow(symbol: "music.note", title: "Música",
+                       detail: "Music, Spotify y YouTube", isOn: $settings.musicEnabled)
+            SettingRow(symbol: "doc.on.clipboard", title: "Portapapeles",
+                       detail: "Historial de lo que copias", isOn: $settings.clipboardEnabled)
+            SettingRow(symbol: "shippingbox", title: "Docker",
+                       detail: "Contenedores en ejecución", isOn: $settings.dockerEnabled)
+            SettingRow(symbol: "note.text", title: "Notas",
+                       detail: "Apuntes rápidos", isOn: $settings.notesEnabled)
+            SettingRow(symbol: "plus.forwardslash.minus", title: "Calculadora",
+                       detail: "Operaciones al vuelo", isOn: $settings.calculatorEnabled)
+        }
+    }
+}
+
+struct SettingRow: View {
+    let symbol: String
+    let title: String
+    let detail: String
+    @Binding var isOn: Bool
+
+    var body: some View {
+        HStack(spacing: 10) {
+            Image(systemName: symbol)
+                .font(.system(size: 12, weight: .semibold))
+                .foregroundStyle(.white.opacity(isOn ? 0.9 : 0.4))
+                .frame(width: 26, height: 26)
+                .background(RoundedRectangle(cornerRadius: 7).fill(Color.white.opacity(0.1)))
+            VStack(alignment: .leading, spacing: 1) {
+                Text(title).font(.system(size: 12, weight: .semibold)).foregroundStyle(.white)
+                Text(detail).font(.system(size: 10)).foregroundStyle(.white.opacity(0.5))
+            }
+            Spacer()
+            Toggle("", isOn: $isOn.animation(.spring(response: 0.35, dampingFraction: 0.72)))
+                .toggleStyle(.switch)
+                .controlSize(.mini)
+                .labelsHidden()
+        }
+        .frame(height: 30)
+    }
+}
+
+struct InputField: View {
+    let placeholder: String
+    @Binding var text: String
+    let onSubmit: () -> Void
+
+    var body: some View {
+        TextField("", text: $text, prompt: Text(placeholder).foregroundColor(.white.opacity(0.35)))
+            .textFieldStyle(.plain)
+            .font(.system(size: 13, weight: .medium))
+            .foregroundStyle(.white)
+            .onSubmit(onSubmit)
+    }
+}
+
+struct RowIconButton: View {
+    let symbol: String
+    let help: String
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: symbol)
+                .font(.system(size: 10, weight: .semibold))
+                .foregroundStyle(.white.opacity(0.5))
+                .frame(width: 20, height: 20)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(PressableStyle())
+        .help(help)
     }
 }
 
@@ -153,7 +280,6 @@ struct PixelWhale: View {
     var active: Bool
     var pixel: CGFloat = 2
 
-    // Silueta del logo oficial de Docker, muestreada a una cuadrícula de píxeles.
     private static let art: [String] = [
         "...........................######.......................",
         "...........................######.......................",

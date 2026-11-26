@@ -5,6 +5,7 @@ let package = Package(
     name: "NotchBar",
     platforms: [.macOS(.v14)],
     targets: [
-        .executableTarget(name: "NotchBar", path: "Sources/NotchBar")
+        .executableTarget(name: "NotchBar", path: "Sources/NotchBar"),
+        .testTarget(name: "NotchBarTests", dependencies: ["NotchBar"], path: "Tests/NotchBarTests"),
     ]
 )

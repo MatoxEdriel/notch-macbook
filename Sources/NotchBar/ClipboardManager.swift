@@ -57,7 +57,15 @@ final class ClipboardManager: ObservableObject {
         "Pasteboard generator type",
     ]
 
+    func stop() {
+        timer?.invalidate()
+        timer = nil
+        clear()
+    }
+
     func start() {
+        guard timer == nil else { return }
+        lastChangeCount = NSPasteboard.general.changeCount
         let fm = FileManager.default
         try? fm.removeItem(at: clipCacheDir)
         try? fm.createDirectory(at: clipCacheDir, withIntermediateDirectories: true)
@@ -159,6 +167,7 @@ final class ClipboardManager: ObservableObject {
     }
 
     private func insert(_ item: ClipItem, notify: Bool) {
+        guard timer != nil else { deleteFile(of: item); return }
         var item = item
         if let idx = items.firstIndex(where: { $0.signature == item.signature }) {
             deleteFile(of: item)
