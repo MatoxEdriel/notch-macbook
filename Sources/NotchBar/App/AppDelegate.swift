@@ -9,7 +9,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private let settings = AppSettings()
     private let notes = NotesStore()
     private let calculator = CalculatorModel()
-    private var notches: [NotchController] = []
+    private var notches: [(id: CGDirectDisplayID, controller: NotchController)] = []
+    private let activity = ActivityMonitor()
     private var statusItem: NSStatusItem?
 
     func applicationWillTerminate(_ notification: Notification) {
@@ -18,12 +19,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         clipboard.onNewItem = { [weak self] item in
-            self?.notches.forEach { $0.vm.showPeek(item) }
+            self?.notches.forEach { $0.controller.vm.showPeek(item) }
         }
-        buildNotches()
+        syncNotches(rebuild: true)
         settings.onChange = { [weak self] in self?.applySettings() }
         applySettings()
         setupStatusItem()
+        activity.onChange = { [weak self] active in self?.setActive(active) }
+        activity.start()
 
         NotificationCenter.default.addObserver(
             self, selector: #selector(screensChanged),
@@ -33,28 +36,60 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private func applySettings() {
         if settings.musicEnabled { music.start() } else { music.stop() }
         if settings.clipboardEnabled { clipboard.start() } else { clipboard.stop() }
-        updateDockerWatching()
-        notches.forEach { $0.vm.ensureValidTab(settings) }
+        updateWatchers()
+        notches.forEach { $0.controller.vm.ensureValidTab(settings) }
+        DispatchQueue.main.async { [weak self] in self?.syncNotches(rebuild: false) }
     }
 
-    private func updateDockerWatching() {
-        docker.setWatching(settings.dockerEnabled && notches.contains { $0.vm.isExpanded })
+    private func updateWatchers() {
+        let open = notches.map(\.controller.vm).filter(\.isExpanded)
+        docker.setWatching(settings.dockerEnabled && open.contains { $0.tab == .docker })
+        music.setLiveUpdates(settings.musicEnabled && open.contains { $0.tab == .music })
     }
 
-    private func buildNotches() {
-        notches.forEach { $0.tearDown() }
-        notches = NSScreen.screens.map { screen in
+    private func setActive(_ active: Bool) {
+        notches.forEach { $0.controller.setSuspended(!active) }
+        if active { clipboard.resume() } else { clipboard.suspend() }
+        updateWatchers()
+    }
+
+    static func screensToShow(hasNotch: [Bool], extended: Bool) -> [Int] {
+        guard !hasNotch.isEmpty else { return [] }
+        if extended { return Array(hasNotch.indices) }
+        return [hasNotch.firstIndex(of: true) ?? 0]
+    }
+
+    private static func displayID(_ screen: NSScreen) -> CGDirectDisplayID {
+        (screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber)?.uint32Value ?? 0
+    }
+
+    private func syncNotches(rebuild: Bool) {
+        if rebuild {
+            notches.forEach { $0.controller.tearDown() }
+            notches = []
+        }
+        let screens = NSScreen.screens
+        let hasNotch = screens.map { NotchController.geometry(for: $0).style == .notch }
+        let wanted = Self.screensToShow(hasNotch: hasNotch, extended: settings.extendedEnabled).map { screens[$0] }
+        let wantedIDs = Set(wanted.map(Self.displayID))
+        notches.removeAll { entry in
+            guard !wantedIDs.contains(entry.id) else { return false }
+            entry.controller.tearDown()
+            return true
+        }
+        for screen in wanted where !notches.contains(where: { $0.id == Self.displayID(screen) }) {
             let n = NotchController(screen: screen, music: music, clipboard: clipboard, docker: docker,
                                     notes: notes, calculator: calculator, settings: settings)
-            n.vm.onExpandedChange = { [weak self] _ in self?.updateDockerWatching() }
+            n.vm.onStateChange = { [weak self] in self?.updateWatchers() }
+            if !activity.state.isActive { n.setSuspended(true) }
             n.vm.ensureValidTab(settings)
-            return n
+            notches.append((Self.displayID(screen), n))
         }
-        updateDockerWatching()
+        updateWatchers()
     }
 
     @objc private func screensChanged() {
-        buildNotches()
+        syncNotches(rebuild: true)
     }
 
 

@@ -1,55 +1,6 @@
 import Foundation
 import SwiftUI
 
-struct Note: Identifiable, Codable, Equatable {
-    var id = UUID()
-    var text: String
-    var created = Date()
-}
-
-@MainActor
-final class NotesStore: ObservableObject {
-    @Published private(set) var notes: [Note] = []
-    @Published var draft = ""
-
-    private let fileURL: URL
-
-    init(fileURL: URL = NotesStore.defaultURL) {
-        self.fileURL = fileURL
-        if let data = try? Data(contentsOf: fileURL),
-           let saved = try? JSONDecoder().decode([Note].self, from: data) {
-            notes = saved
-        }
-    }
-
-    nonisolated static var defaultURL: URL {
-        let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-        return base.appendingPathComponent("NotchBar", isDirectory: true).appendingPathComponent("notes.json")
-    }
-
-    func addDraft() {
-        let text = draft.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !text.isEmpty else { return }
-        notes.insert(Note(text: text), at: 0)
-        draft = ""
-        save()
-    }
-
-    func remove(_ note: Note) {
-        notes.removeAll { $0.id == note.id }
-        save()
-    }
-
-    private func save() {
-        do {
-            try FileManager.default.createDirectory(at: fileURL.deletingLastPathComponent(), withIntermediateDirectories: true)
-            try JSONEncoder().encode(notes).write(to: fileURL, options: .atomic)
-        } catch {
-            NSLog("NotchBar: no se pudieron guardar las notas: \(error)")
-        }
-    }
-}
-
 struct NotesTabView: View {
     @ObservedObject var store: NotesStore
 

@@ -6,9 +6,9 @@ final class NotchViewModel: ObservableObject {
     enum Tab: CaseIterable { case music, clipboard, docker, notes, calculator, settings }
     enum Style: Equatable { case notch, island }
 
-    @Published var isExpanded = false { didSet { if isExpanded != oldValue { onExpandedChange?(isExpanded) } } }
-    var onExpandedChange: ((Bool) -> Void)?
-    @Published var tab: Tab = .music
+    @Published var isExpanded = false { didSet { if isExpanded != oldValue { onStateChange?() } } }
+    @Published var tab: Tab = .music { didSet { if tab != oldValue { onStateChange?() } } }
+    var onStateChange: (() -> Void)?
     @Published var peek: ClipItem?
     private var peekWork: DispatchWorkItem?
     let style: Style

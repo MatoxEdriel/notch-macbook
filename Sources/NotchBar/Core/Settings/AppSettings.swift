@@ -7,6 +7,7 @@ final class AppSettings: ObservableObject {
     @Published var dockerEnabled: Bool { didSet { save(dockerEnabled, Self.dockerKey) } }
     @Published var notesEnabled: Bool { didSet { save(notesEnabled, Self.notesKey) } }
     @Published var calculatorEnabled: Bool { didSet { save(calculatorEnabled, Self.calculatorKey) } }
+    @Published var extendedEnabled: Bool { didSet { save(extendedEnabled, Self.extendedKey) } }
 
     var onChange: (() -> Void)?
 
@@ -15,17 +16,20 @@ final class AppSettings: ObservableObject {
     private static let dockerKey = "section.docker.enabled"
     private static let notesKey = "section.notes.enabled"
     private static let calculatorKey = "section.calculator.enabled"
+    private static let extendedKey = "screens.extended.enabled"
     private let defaults: UserDefaults
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
         defaults.register(defaults: [Self.musicKey: true, Self.clipboardKey: true, Self.dockerKey: true,
-                                      Self.notesKey: true, Self.calculatorKey: true])
+                                      Self.notesKey: true, Self.calculatorKey: true,
+                                      Self.extendedKey: true])
         musicEnabled = defaults.bool(forKey: Self.musicKey)
         clipboardEnabled = defaults.bool(forKey: Self.clipboardKey)
         dockerEnabled = defaults.bool(forKey: Self.dockerKey)
         notesEnabled = defaults.bool(forKey: Self.notesKey)
         calculatorEnabled = defaults.bool(forKey: Self.calculatorKey)
+        extendedEnabled = defaults.bool(forKey: Self.extendedKey)
     }
 
     func isEnabled(_ tab: NotchViewModel.Tab) -> Bool {

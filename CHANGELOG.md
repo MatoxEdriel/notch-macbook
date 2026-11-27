@@ -2,6 +2,23 @@
 
 Todos los cambios notables de NotchBar se documentan aquí.
 
+## [Mejora] - 2026-11-27
+
+### Añadido
+- **Notch extendido** en Configuración (icono de pantalla): quita o vuelve a mostrar la isla en las pantallas externas. La pantalla principal siempre conserva su notch para poder reactivarla.
+
+### Rendimiento
+- **Consumo en reposo casi nulo:** con el notch cerrado la CPU baja de 0,3–0,7 % a **0,0 %** y la memoria de 43 MB a **29 MB**.
+- Music y Spotify ya no se consultan periódicamente: se actualizan solo cuando ellos avisan de un cambio, y solo se consulta la app que avisó.
+- YouTube solo se consulta con el notch abierto en la pestaña Música; con el notch cerrado no se pregunta nada a los navegadores.
+- Docker solo se consulta con su pestaña abierta.
+- Con la pantalla apagada, el Mac bloqueado o al cambiar de usuario, NotchBar se oculta y pausa el portapapeles; todo vuelve al regresar.
+
+### Interno
+- **Arquitectura limpia por features:** el código se organiza en `App/`, `Core/` (Notch, UI, Settings, Power, Persistence) y `Features/` (Music, Clipboard, Docker, Notes, Calculator, Settings), cada una con capas Domain, Data y Presentation.
+- Los datos externos (AppleScript, Docker, disco) quedan detrás de contratos (`PlayerRepository`, `DockerRepository`, `NotesRepository`, `CalcHistoryRepository`); notas y calculadora comparten un `JSONFileStore`.
+- Tests organizados igual que el código: 40 tests en total.
+
 ## [Novedad] - 2026-11-27
 
 ### Añadido
