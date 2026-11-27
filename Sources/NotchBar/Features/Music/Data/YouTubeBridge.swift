@@ -1,4 +1,4 @@
-import AppKit
+import Foundation
 
 enum YouTubeBridge {
     private struct TabState: Decodable {
@@ -54,14 +54,14 @@ enum YouTubeBridge {
         let run = src == .safari ? "do JavaScript \"\(js)\" in t" : "execute t javascript \"\(js)\""
         return """
         tell application "\(src.rawValue)"
-            set out to {}
+            set out to ""
             repeat with w in windows
                 try
                     repeat with t in tabs of w
                         if URL of t contains "youtube.com/" then
                             try
                                 set r to \(run)
-                                if r is not missing value and r is not "" then set end of out to r
+                                if r is not missing value and r is not "" then set out to out & r & (character id 30)
                             end try
                         end if
                     end repeat
@@ -72,11 +72,10 @@ enum YouTubeBridge {
         """
     }
 
-    static func parse(_ d: NSAppleEventDescriptor, source: PlayerSource) -> TrackSnapshot? {
-        guard d.numberOfItems > 0 else { return nil }
-        let states: [TabState] = (1...d.numberOfItems).compactMap { i in
-            guard let json = d.atIndex(i)?.stringValue?.data(using: .utf8) else { return nil }
-            return try? JSONDecoder().decode(TabState.self, from: json)
+    static func parse(_ output: String, source: PlayerSource) -> TrackSnapshot? {
+        let states: [TabState] = output.components(separatedBy: ScriptRunner.recordSeparator).compactMap { record in
+            guard !record.isEmpty else { return nil }
+            return try? JSONDecoder().decode(TabState.self, from: Data(record.utf8))
         }
         guard let s = states.first(where: \.p) ?? states.first, !s.t.isEmpty else { return nil }
         return TrackSnapshot(

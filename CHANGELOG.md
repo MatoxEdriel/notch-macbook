@@ -2,6 +2,17 @@
 
 Todos los cambios notables de NotchBar se documentan aquí.
 
+## [Mejora] - 2026-11-27 (memoria)
+
+### Rendimiento
+- Las consultas a Music, Spotify y los navegadores se hacen en un **proceso aparte** (`osascript`) que se cierra al terminar. El motor de AppleScript ya no se queda cargado dentro de NotchBar.
+- Memoria total de **29 MB a 26 MB** (memoria interna de 21 MB a 16 MB).
+- Si un reproductor se cuelga al responder, NotchBar ya no se bloquea: cada consulta se corta a los 5 s.
+- Contrapartida: cada consulta tarda entre 0,2 y 0,4 s (antes era casi instantánea). Solo ocurre cuando un reproductor avisa de un cambio o con la pestaña Música abierta.
+
+### Interno
+- Las respuestas de AppleScript se leen como texto; 6 tests nuevos para ese formato (46 en total).
+
 ## [Mejora] - 2026-11-27
 
 ### Añadido

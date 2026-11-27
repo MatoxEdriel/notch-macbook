@@ -1,39 +1,25 @@
-import AppKit
-import ImageIO
-import SwiftUI
+import Foundation
 
 final class ScriptRunner: @unchecked Sendable {
-    private let queue = DispatchQueue(label: "notchbar.applescript", qos: .userInitiated)
-    private var cache: [String: NSAppleScript] = [:]
+    static let fieldSeparator = "\u{1F}"
+    static let recordSeparator = "\u{1E}"
 
-    private func execute(_ source: String, cached: Bool) -> NSAppleEventDescriptor? {
-        let script: NSAppleScript?
-        if cached {
-            if let s = cache[source] { script = s } else {
-                script = NSAppleScript(source: source)
-                cache[source] = script
-            }
-        } else {
-            script = NSAppleScript(source: source)
-        }
-        var error: NSDictionary?
-        let result = script?.executeAndReturnError(&error)
-        return error == nil ? result : nil
-    }
+    private let queue = DispatchQueue(label: "notchbar.applescript", qos: .userInitiated)
+    private let process = OSAScriptProcess()
 
     func command(_ source: String) {
-        queue.async { _ = self.execute(source, cached: false) }
+        queue.async { _ = self.process.run(source) }
     }
 
     func fetch(_ sources: [PlayerSource], completion: @escaping @Sendable ([TrackSnapshot]) -> Void) {
         queue.async {
             let snaps = sources.compactMap { src -> TrackSnapshot? in
                 if src.isBrowser {
-                    guard let d = self.execute(YouTubeBridge.stateScript(for: src), cached: true) else { return nil }
-                    return YouTubeBridge.parse(d, source: src)
+                    guard let out = self.process.run(YouTubeBridge.stateScript(for: src)) else { return nil }
+                    return YouTubeBridge.parse(out, source: src)
                 }
-                guard let d = self.execute(Self.stateScript(for: src), cached: true) else { return nil }
-                return Self.parse(d, source: src)
+                guard let out = self.process.run(Self.stateScript(for: src)) else { return nil }
+                return Self.parseState(out, source: src)
             }
             completion(snaps)
         }
@@ -50,8 +36,7 @@ final class ScriptRunner: @unchecked Sendable {
                 end try
             end tell
             """
-            let d = self.execute(script, cached: true)
-            completion(d?.descriptorType == typeUnicodeText ? nil : d?.data)
+            completion(self.process.run(script).flatMap(Self.parseArtwork))
         }
     }
 
@@ -61,34 +46,49 @@ final class ScriptRunner: @unchecked Sendable {
         return """
         tell application "\(src.rawValue)"
             try
-                if player state is stopped then return {"stopped"}
+                if player state is stopped then return "stopped"
                 set t to current track
                 if player state is playing then
                     set s to "playing"
                 else
                     set s to "paused"
                 end if
-                return {s, name of t, artist of t, album of t, \(durationExpr), player position, \(artworkExpr)}
+                set f to character id 31
+                return s & f & (name of t) & f & (artist of t) & f & (album of t) & f & ((\(durationExpr)) as text) & f & ((player position) as text) & f & (\(artworkExpr))
             on error
-                return {"stopped"}
+                return "stopped"
             end try
         end tell
         """
     }
 
-    private static func parse(_ d: NSAppleEventDescriptor, source: PlayerSource) -> TrackSnapshot? {
-        guard d.numberOfItems >= 6, let state = d.atIndex(1)?.stringValue, state != "stopped" else { return nil }
-        let title = d.atIndex(2)?.stringValue ?? ""
-        guard !title.isEmpty else { return nil }
-        let art = d.numberOfItems >= 7 ? d.atIndex(7)?.stringValue : nil
+    static func parseState(_ output: String, source: PlayerSource) -> TrackSnapshot? {
+        let f = output.components(separatedBy: fieldSeparator)
+        guard f.count >= 6, f[0] != "stopped", !f[1].isEmpty else { return nil }
+        let number: (String) -> Double = { Double($0.replacingOccurrences(of: ",", with: ".")) ?? 0 }
+        let art = f.count >= 7 ? f[6] : ""
         return TrackSnapshot(
             source: source,
-            isPlaying: state == "playing",
-            title: title,
-            artist: d.atIndex(3)?.stringValue ?? "",
-            album: d.atIndex(4)?.stringValue ?? "",
-            duration: d.atIndex(5)?.doubleValue ?? 0,
-            position: d.atIndex(6)?.doubleValue ?? 0,
-            artworkURL: (art?.isEmpty ?? true) ? nil : art)
+            isPlaying: f[0] == "playing",
+            title: f[1],
+            artist: f[2],
+            album: f[3],
+            duration: number(f[4]),
+            position: number(f[5]),
+            artworkURL: art.isEmpty ? nil : art)
+    }
+
+    static func parseArtwork(_ output: String) -> Data? {
+        guard output.hasPrefix("«data "), output.hasSuffix("»") else { return nil }
+        let hex = Array(output.dropFirst(6 + 4).dropLast())
+        guard !hex.isEmpty, hex.count % 2 == 0 else { return nil }
+        var data = Data(capacity: hex.count / 2)
+        var i = 0
+        while i < hex.count {
+            guard let byte = UInt8(String(hex[i...i + 1]), radix: 16) else { return nil }
+            data.append(byte)
+            i += 2
+        }
+        return data
     }
 }
