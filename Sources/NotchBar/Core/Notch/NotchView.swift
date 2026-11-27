@@ -7,6 +7,7 @@ struct NotchView: View {
     @ObservedObject var docker: DockerManager
     @ObservedObject var notes: NotesStore
     @ObservedObject var calculator: CalculatorModel
+    @ObservedObject var wellness: WellnessManager
     @ObservedObject var settings: AppSettings
 
     var body: some View {
@@ -15,13 +16,20 @@ struct NotchView: View {
             ZStack(alignment: .top) {
                 if vm.isExpanded {
                     ExpandedView(vm: vm, music: music, clipboard: clipboard, docker: docker,
-                                 notes: notes, calculator: calculator, settings: settings)
+                                 notes: notes, calculator: calculator, wellness: wellness, settings: settings)
                         .transition(.asymmetric(
                             insertion: .opacity.combined(with: .scale(scale: 0.85, anchor: .top))
                                 .animation(.spring(response: 0.4, dampingFraction: 0.8).delay(0.06)),
                             removal: .opacity.animation(.easeOut(duration: 0.1))))
                 } else if let peek = vm.peek {
-                    PeekView(item: peek, notchHeight: vm.isIsland ? 0 : vm.notchSize.height)
+                    Group {
+                        switch peek {
+                        case .clip(let item):
+                            PeekView(item: item, notchHeight: vm.isIsland ? 0 : vm.notchSize.height)
+                        case .wellness(let alert):
+                            WellnessPeekView(alert: alert, notchHeight: vm.isIsland ? 0 : vm.notchSize.height)
+                        }
+                    }
                         .transition(.opacity.combined(with: .scale(scale: 0.9, anchor: .top)))
                 } else if vm.showsLiveActivity {
                     CompactView(vm: vm, music: music)
@@ -129,6 +137,7 @@ struct ExpandedView: View {
     @ObservedObject var docker: DockerManager
     @ObservedObject var notes: NotesStore
     @ObservedObject var calculator: CalculatorModel
+    @ObservedObject var wellness: WellnessManager
     @ObservedObject var settings: AppSettings
 
     var body: some View {
@@ -155,8 +164,12 @@ struct ExpandedView: View {
                         TabButton(symbol: "plus.forwardslash.minus", selected: vm.tab == .calculator) { vm.tab = .calculator }
                             .transition(.scale(scale: 0.5).combined(with: .opacity))
                     }
-                    TabButton(symbol: "gearshape", selected: vm.tab == .settings) { vm.tab = .settings }
-                        .help("Configuración")
+                    if settings.wellnessEnabled {
+                        TabButton(symbol: "drop.fill", selected: vm.tab == .wellness,
+                                  badge: !wellness.pending.isEmpty) { vm.tab = .wellness }
+                            .help("Bienestar")
+                            .transition(.scale(scale: 0.5).combined(with: .opacity))
+                    }
                 }
                 .frame(width: vm.headerSideWidth, alignment: .leading)
                 .clipped()
@@ -183,12 +196,14 @@ struct ExpandedView: View {
                     .font(.system(size: 12, weight: .semibold))
                     .foregroundStyle(.white.opacity(0.7))
                     .lineLimit(1)
+                    TabButton(symbol: "gearshape", selected: vm.tab == .settings) { vm.tab = .settings }
+                        .help("Configuración")
                 }
                 .frame(width: vm.headerSideWidth, alignment: .trailing)
             }
             .animation(.spring(response: 0.35, dampingFraction: 0.72),
                        value: [settings.musicEnabled, settings.clipboardEnabled, settings.dockerEnabled,
-                              settings.notesEnabled, settings.calculatorEnabled])
+                              settings.notesEnabled, settings.calculatorEnabled, settings.wellnessEnabled])
             .padding(.horizontal, NotchViewModel.headerPadding)
             .frame(height: vm.notchSize.height)
 
@@ -204,6 +219,8 @@ struct ExpandedView: View {
                     NotesTabView(store: notes)
                 case .calculator:
                     CalculatorTabView(calc: calculator)
+                case .wellness:
+                    WellnessTabView(wellness: wellness)
                 case .settings:
                     SettingsTabView(settings: settings)
                 }

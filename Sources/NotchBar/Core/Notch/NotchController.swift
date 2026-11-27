@@ -12,12 +12,13 @@ final class NotchController {
     private var collapseWork: DispatchWorkItem?
 
     init(screen: NSScreen, music: MusicManager, clipboard: ClipboardManager, docker: DockerManager,
-         notes: NotesStore, calculator: CalculatorModel, settings: AppSettings) {
+         notes: NotesStore, calculator: CalculatorModel, wellness: WellnessManager, settings: AppSettings) {
         let g = Self.geometry(for: screen)
         vm = NotchViewModel(music: music, style: g.style, notchSize: g.size, screenFrame: screen.frame, topInset: g.topInset)
 
         let host = FirstMouseHostingView(rootView: NotchView(vm: vm, music: music, clipboard: clipboard, docker: docker,
-                                                      notes: notes, calculator: calculator, settings: settings))
+                                                      notes: notes, calculator: calculator,
+                                                      wellness: wellness, settings: settings))
         host.sizingOptions = []
         panel.contentView = host
 
@@ -128,7 +129,7 @@ final class NotchController {
             collapseWork?.cancel()
             collapseWork = nil
             if !vm.isExpanded {
-                if vm.peek != nil { vm.tab = .clipboard; vm.peek = nil }
+                if let peek = vm.peek { vm.tab = peek.tab; vm.peek = nil }
                 vm.isExpanded = true
                 NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .now)
             }

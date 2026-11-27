@@ -2,6 +2,21 @@
 
 Todos los cambios notables de NotchBar se documentan aquí.
 
+## [Novedad] - 2026-11-27 (bienestar)
+
+### Añadido
+- Pestaña **Bienestar** (icono de gota), que se puede desactivar en Configuración.
+- **Pomodoro:** 25 minutos de trabajo y 5 de descanso; tras 4 rondas, descanso largo de 15.
+- **Agua:** botella en pixel art que se llena con cada vaso (meta: 8) e historial de los últimos 7 días.
+- **Avisos sin sonido:** levantarte y estirarte cada 30 minutos y tomar agua cada 60, con botones **Hecho** y **En 10 min**. Cinco minutos sin usar el Mac cuentan como pausa; con el Pomodoro en marcha, sus descansos reemplazan el aviso de moverte.
+- Opciones para cambiar intervalos, meta de vasos y duraciones.
+
+### Cambiado
+- El engranaje de **Configuración** pasa a la derecha, junto a la hora.
+
+### Interno
+- Nueva feature `Features/Wellness/`; el aviso bajo el notch ya no es solo del portapapeles. 17 tests nuevos (63 en total).
+
 ## [Mejora] - 2026-11-27 (memoria)
 
 ### Rendimiento

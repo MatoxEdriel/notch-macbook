@@ -26,6 +26,12 @@ Pasas el ratón por el notch y se abre con una animación; lo apartas y se cierr
 
 ![Estados con el notch cerrado](docs/preview-states.svg)
 
+### Bienestar
+- **Pomodoro:** 25 minutos de trabajo y 5 de descanso; tras 4 rondas, descanso largo de 15.
+- **Agua:** una botella en pixel art que se llena con cada vaso (meta: 8) y el historial de los últimos 7 días.
+- **Avisos silenciosos:** levantarte cada 30 minutos y tomar agua cada 60. Cinco minutos sin usar el Mac cuentan como pausa.
+- Los intervalos, la meta y las duraciones se cambian con el botón de opciones de la pestaña.
+
 ## Requisitos
 
 - macOS 14 (Sonoma) o más reciente.

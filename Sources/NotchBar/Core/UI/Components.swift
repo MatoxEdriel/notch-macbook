@@ -12,6 +12,7 @@ struct PressableStyle: ButtonStyle {
 struct TabButton: View {
     let symbol: String
     let selected: Bool
+    var badge = false
     let action: () -> Void
 
     var body: some View {
@@ -22,6 +23,9 @@ struct TabButton: View {
                 .frame(width: 26, height: 20)
                 .background(Capsule().fill(selected ? Color.white : Color.white.opacity(0.1)))
                 .contentShape(Capsule())
+                .overlay(alignment: .topTrailing) {
+                    if badge { Circle().fill(Color.orange).frame(width: 6, height: 6) }
+                }
         }
         .buttonStyle(PressableStyle())
         .animation(.easeOut(duration: 0.15), value: selected)

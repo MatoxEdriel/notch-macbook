@@ -3,13 +3,32 @@ import Combine
 
 @MainActor
 final class NotchViewModel: ObservableObject {
-    enum Tab: CaseIterable { case music, clipboard, docker, notes, calculator, settings }
+    enum Tab: CaseIterable { case music, clipboard, docker, notes, calculator, wellness, settings }
     enum Style: Equatable { case notch, island }
 
     @Published var isExpanded = false { didSet { if isExpanded != oldValue { onStateChange?() } } }
     @Published var tab: Tab = .music { didSet { if tab != oldValue { onStateChange?() } } }
     var onStateChange: (() -> Void)?
-    @Published var peek: ClipItem?
+    enum Peek {
+        case clip(ClipItem)
+        case wellness(WellnessAlert)
+
+        var id: UUID {
+            switch self {
+            case .clip(let item): return item.id
+            case .wellness(let alert): return alert.id
+            }
+        }
+
+        var tab: Tab {
+            switch self {
+            case .clip: return .clipboard
+            case .wellness: return .wellness
+            }
+        }
+    }
+
+    @Published var peek: Peek?
     private var peekWork: DispatchWorkItem?
     let style: Style
     let notchSize: CGSize
@@ -66,12 +85,21 @@ final class NotchViewModel: ObservableObject {
     }
 
     func showPeek(_ item: ClipItem) {
+        if case .wellness = peek { return }
+        present(.clip(item), for: 2.5)
+    }
+
+    func showAlert(_ alert: WellnessAlert) {
+        present(.wellness(alert), for: 10)
+    }
+
+    private func present(_ content: Peek, for seconds: TimeInterval) {
         guard !isExpanded else { return }
-        peek = item
+        peek = content
         peekWork?.cancel()
         let w = DispatchWorkItem { [weak self] in self?.peek = nil }
         peekWork = w
-        DispatchQueue.main.asyncAfter(deadline: .now() + 2.5, execute: w)
+        DispatchQueue.main.asyncAfter(deadline: .now() + seconds, execute: w)
     }
 
     var topRadius: CGFloat { isIsland ? 0 : (isExpanded || peek != nil ? 14 : 6) }

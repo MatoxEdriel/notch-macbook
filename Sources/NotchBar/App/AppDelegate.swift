@@ -9,6 +9,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private let settings = AppSettings()
     private let notes = NotesStore()
     private let calculator = CalculatorModel()
+    private let wellness = WellnessManager()
     private var notches: [(id: CGDirectDisplayID, controller: NotchController)] = []
     private let activity = ActivityMonitor()
     private var statusItem: NSStatusItem?
@@ -20,6 +21,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         clipboard.onNewItem = { [weak self] item in
             self?.notches.forEach { $0.controller.vm.showPeek(item) }
+        }
+        wellness.onAlert = { [weak self] alert in
+            guard let self, self.activity.state.isActive else { return }
+            self.notches.forEach { $0.controller.vm.showAlert(alert) }
         }
         syncNotches(rebuild: true)
         settings.onChange = { [weak self] in self?.applySettings() }
@@ -36,6 +41,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private func applySettings() {
         if settings.musicEnabled { music.start() } else { music.stop() }
         if settings.clipboardEnabled { clipboard.start() } else { clipboard.stop() }
+        if settings.wellnessEnabled { wellness.start() } else { wellness.stop() }
         updateWatchers()
         notches.forEach { $0.controller.vm.ensureValidTab(settings) }
         DispatchQueue.main.async { [weak self] in self?.syncNotches(rebuild: false) }
@@ -50,6 +56,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private func setActive(_ active: Bool) {
         notches.forEach { $0.controller.setSuspended(!active) }
         if active { clipboard.resume() } else { clipboard.suspend() }
+        wellness.setUserPresent(active)
         updateWatchers()
     }
 
@@ -79,7 +86,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         for screen in wanted where !notches.contains(where: { $0.id == Self.displayID(screen) }) {
             let n = NotchController(screen: screen, music: music, clipboard: clipboard, docker: docker,
-                                    notes: notes, calculator: calculator, settings: settings)
+                                    notes: notes, calculator: calculator,
+                                    wellness: wellness, settings: settings)
             n.vm.onStateChange = { [weak self] in self?.updateWatchers() }
             if !activity.state.isActive { n.setSuspended(true) }
             n.vm.ensureValidTab(settings)

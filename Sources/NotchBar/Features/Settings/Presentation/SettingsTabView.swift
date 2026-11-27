@@ -4,7 +4,7 @@ struct SettingsTabView: View {
     @ObservedObject var settings: AppSettings
 
     var body: some View {
-        LazyVGrid(columns: [GridItem(.flexible(), spacing: 18), GridItem(.flexible())], spacing: 4) {
+        LazyVGrid(columns: [GridItem(.flexible(), spacing: 18), GridItem(.flexible())], spacing: 2) {
             SettingRow(symbol: "music.note", title: "Música",
                        detail: "Music, Spotify y YouTube", isOn: $settings.musicEnabled)
             SettingRow(symbol: "doc.on.clipboard", title: "Portapapeles",
@@ -15,6 +15,8 @@ struct SettingsTabView: View {
                        detail: "Apuntes rápidos", isOn: $settings.notesEnabled)
             SettingRow(symbol: "plus.forwardslash.minus", title: "Calculadora",
                        detail: "Operaciones al vuelo", isOn: $settings.calculatorEnabled)
+            SettingRow(symbol: "drop.fill", title: "Bienestar",
+                       detail: "Pomodoro, agua y pausas", isOn: $settings.wellnessEnabled)
             SettingRow(symbol: "display", title: "Notch extendido",
                        detail: "Isla en las otras pantallas", isOn: $settings.extendedEnabled)
         }
