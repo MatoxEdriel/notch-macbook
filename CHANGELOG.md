@@ -2,6 +2,18 @@
 
 Todos los cambios notables de NotchBar se documentan aquí.
 
+## [Novedad] - 2026-11-27
+
+### Añadido
+- **Varias pantallas:** NotchBar aparece en todas las pantallas conectadas. En la del Mac sigue siendo el notch; en las pantallas externas (o sin notch) aparece una **isla flotante**: una cápsula de vidrio translúcido justo debajo de la barra de menús.
+  - Con música sonando, la isla se ensancha y muestra la carátula, el título de la canción y las barras animadas.
+  - Al pasar el ratón se abre con las mismas pestañas; sin cámara en medio, aprovechan todo el ancho.
+  - Música, portapapeles, notas y calculadora se comparten entre pantallas. El aviso al copiar aparece en todas.
+  - Al conectar o desconectar una pantalla, NotchBar se reorganiza solo.
+
+### Interno
+- Tests de geometría del notch y de la isla.
+
 ## [Novedad] - 2026-11-26
 
 ### Añadido
