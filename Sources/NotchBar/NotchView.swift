@@ -21,7 +21,7 @@ struct NotchView: View {
                                 .animation(.spring(response: 0.4, dampingFraction: 0.8).delay(0.06)),
                             removal: .opacity.animation(.easeOut(duration: 0.1))))
                 } else if let peek = vm.peek {
-                    PeekView(item: peek, notchHeight: vm.notchSize.height)
+                    PeekView(item: peek, notchHeight: vm.isIsland ? 0 : vm.notchSize.height)
                         .transition(.opacity.combined(with: .scale(scale: 0.9, anchor: .top)))
                 } else if vm.showsLiveActivity {
                     CompactView(vm: vm, music: music)
@@ -31,14 +31,36 @@ struct NotchView: View {
             .frame(width: size.width, height: size.height, alignment: .top)
             .padding(.horizontal, vm.topRadius)
             .background(NotchBackground(vm: vm, music: music))
-            .clipShape(NotchShape(topRadius: vm.topRadius, bottomRadius: vm.bottomRadius))
-            .shadow(color: .black.opacity(vm.isExpanded || vm.peek != nil ? 0.5 : 0), radius: 16, y: 6)
+            .clipShape(outline)
+            .overlay(vm.isIsland ? AnyView(outline.stroke(Color.white.opacity(0.14), lineWidth: 1)) : AnyView(EmptyView()))
+            .shadow(color: .black.opacity(vm.isIsland ? 0.45 : (vm.isExpanded || vm.peek != nil ? 0.5 : 0)),
+                    radius: vm.isIsland ? 18 : 16, y: 6)
         }
+        .padding(.top, vm.topInset)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .animation(.spring(response: 0.42, dampingFraction: 0.76), value: vm.isExpanded)
         .animation(.spring(response: 0.4, dampingFraction: 0.82), value: vm.showsLiveActivity)
         .animation(.spring(response: 0.38, dampingFraction: 0.78), value: vm.peek?.id)
     }
+
+    private var outline: AnyShape {
+        vm.isIsland
+            ? AnyShape(RoundedRectangle(cornerRadius: vm.islandRadius, style: .continuous))
+            : AnyShape(NotchShape(topRadius: vm.topRadius, bottomRadius: vm.bottomRadius))
+    }
+}
+
+struct IslandGlass: NSViewRepresentable {
+    func makeNSView(context: Context) -> NSVisualEffectView {
+        let v = NSVisualEffectView()
+        v.material = .hudWindow
+        v.blendingMode = .behindWindow
+        v.state = .active
+        v.appearance = NSAppearance(named: .darkAqua)
+        return v
+    }
+
+    func updateNSView(_ nsView: NSVisualEffectView, context: Context) {}
 }
 
 
@@ -55,14 +77,23 @@ struct NotchBackground: View {
         let start = UnitPoint(x: 0.5, y: vm.notchSize.height / vm.expandedSize.height)
         let k = showDocker ? 0.5 : 1.0
         ZStack {
-            Color.black
+            vm.isIsland ? Color.clear : Color.black
             LinearGradient(colors: [tint.opacity(0), tint.opacity(0.9 * k)],
                            startPoint: start, endPoint: .bottom)
             RadialGradient(colors: [tint.opacity(0.7 * k), tint.opacity(0)],
                            center: UnitPoint(x: showDocker ? 0.2 : 0.15, y: 0.7), startRadius: 0, endRadius: 260)
         }
         .opacity(showTint ? 1 : 0)
-        .background(Color.black)
+        .background {
+            if vm.isIsland {
+                ZStack {
+                    IslandGlass()
+                    Color.black.opacity(0.35)
+                }
+            } else {
+                Color.black
+            }
+        }
         .animation(.easeInOut(duration: 0.6), value: tint)
         .animation(.easeInOut(duration: 0.3), value: showTint)
     }
@@ -74,13 +105,22 @@ struct CompactView: View {
     @ObservedObject var music: MusicManager
 
     var body: some View {
-        HStack {
-            ArtworkView(image: music.artwork, size: vm.notchSize.height - 10, radius: 6)
-            Spacer()
+        HStack(spacing: 10) {
+            ArtworkView(image: music.artwork, size: vm.contentSize.height - 10, radius: vm.isIsland ? 8 : 6)
+            if vm.isIsland {
+                Text(music.title)
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(.white)
+                    .lineLimit(1)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            } else {
+                Spacer()
+            }
             Visualizer(isPlaying: music.isPlaying, color: music.accentColor, height: 12)
         }
-        .padding(.horizontal, 10)
-        .frame(height: vm.notchSize.height)
+        .padding(.horizontal, vm.isIsland ? 6 : 10)
+        .padding(.trailing, vm.isIsland ? 8 : 0)
+        .frame(height: vm.contentSize.height)
     }
 }
 

@@ -9,7 +9,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private let settings = AppSettings()
     private let notes = NotesStore()
     private let calculator = CalculatorModel()
-    private var notch: NotchController?
+    private var notches: [NotchController] = []
     private var statusItem: NSStatusItem?
 
     func applicationWillTerminate(_ notification: Notification) {
@@ -17,8 +17,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
-        notch = NotchController(music: music, clipboard: clipboard, docker: docker,
-                                notes: notes, calculator: calculator, settings: settings)
+        clipboard.onNewItem = { [weak self] item in
+            self?.notches.forEach { $0.vm.showPeek(item) }
+        }
+        buildNotches()
         settings.onChange = { [weak self] in self?.applySettings() }
         applySettings()
         setupStatusItem()
@@ -31,12 +33,28 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private func applySettings() {
         if settings.musicEnabled { music.start() } else { music.stop() }
         if settings.clipboardEnabled { clipboard.start() } else { clipboard.stop() }
-        docker.setWatching(settings.dockerEnabled && notch?.vm.isExpanded == true)
-        notch?.vm.ensureValidTab(settings)
+        updateDockerWatching()
+        notches.forEach { $0.vm.ensureValidTab(settings) }
+    }
+
+    private func updateDockerWatching() {
+        docker.setWatching(settings.dockerEnabled && notches.contains { $0.vm.isExpanded })
+    }
+
+    private func buildNotches() {
+        notches.forEach { $0.tearDown() }
+        notches = NSScreen.screens.map { screen in
+            let n = NotchController(screen: screen, music: music, clipboard: clipboard, docker: docker,
+                                    notes: notes, calculator: calculator, settings: settings)
+            n.vm.onExpandedChange = { [weak self] _ in self?.updateDockerWatching() }
+            n.vm.ensureValidTab(settings)
+            return n
+        }
+        updateDockerWatching()
     }
 
     @objc private func screensChanged() {
-        notch?.relayout()
+        buildNotches()
     }
 
 

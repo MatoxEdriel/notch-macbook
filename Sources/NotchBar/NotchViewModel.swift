@@ -4,34 +4,45 @@ import Combine
 @MainActor
 final class NotchViewModel: ObservableObject {
     enum Tab: CaseIterable { case music, clipboard, docker, notes, calculator, settings }
+    enum Style: Equatable { case notch, island }
 
     @Published var isExpanded = false { didSet { if isExpanded != oldValue { onExpandedChange?(isExpanded) } } }
     var onExpandedChange: ((Bool) -> Void)?
     @Published var tab: Tab = .music
     @Published var peek: ClipItem?
     private var peekWork: DispatchWorkItem?
-    @Published var notchSize: CGSize
-    @Published var screenFrame: CGRect
+    let style: Style
+    let notchSize: CGSize
+    let screenFrame: CGRect
+    let topInset: CGFloat
 
     static let headerPadding: CGFloat = 14
     static let cameraGap: CGFloat = 8
     private static let minSideWidth: CGFloat = 186
+    static let islandIdleSize = CGSize(width: 120, height: 30)
+
+    var isIsland: Bool { style == .island }
+
+    private var cameraWidth: CGFloat { isIsland ? 0 : notchSize.width }
+    private var cameraGap: CGFloat { isIsland ? 0 : Self.cameraGap }
 
     var expandedSize: CGSize {
-        let needed = notchSize.width + 2 * (Self.minSideWidth + Self.cameraGap + Self.headerPadding)
+        let needed = cameraWidth + 2 * (Self.minSideWidth + cameraGap + Self.headerPadding)
         return CGSize(width: max(520, needed), height: 182)
     }
 
     var headerSideWidth: CGFloat {
-        max((expandedSize.width - 2 * Self.headerPadding - notchSize.width) / 2 - Self.cameraGap, 0)
+        max((expandedSize.width - 2 * Self.headerPadding - cameraWidth) / 2 - cameraGap, 0)
     }
     let music: MusicManager
     private var cancellable: AnyCancellable?
 
-    init(music: MusicManager, notchSize: CGSize, screenFrame: CGRect) {
+    init(music: MusicManager, style: Style, notchSize: CGSize, screenFrame: CGRect, topInset: CGFloat) {
         self.music = music
+        self.style = style
         self.notchSize = notchSize
         self.screenFrame = screenFrame
+        self.topInset = topInset
         cancellable = music.objectWillChange.sink { [weak self] _ in self?.objectWillChange.send() }
     }
 
@@ -39,6 +50,11 @@ final class NotchViewModel: ObservableObject {
 
     var contentSize: CGSize {
         if isExpanded { return expandedSize }
+        if isIsland {
+            if peek != nil { return CGSize(width: 300, height: 58) }
+            if showsLiveActivity { return CGSize(width: 280, height: notchSize.height + 4) }
+            return notchSize
+        }
         if peek != nil { return CGSize(width: notchSize.width + 190, height: notchSize.height + 56) }
         if showsLiveActivity { return CGSize(width: notchSize.width + 84, height: notchSize.height) }
         return notchSize
@@ -58,7 +74,13 @@ final class NotchViewModel: ObservableObject {
         DispatchQueue.main.asyncAfter(deadline: .now() + 2.5, execute: w)
     }
 
-    var topRadius: CGFloat { isExpanded || peek != nil ? 14 : 6 }
+    var topRadius: CGFloat { isIsland ? 0 : (isExpanded || peek != nil ? 14 : 6) }
+
+    var islandRadius: CGFloat {
+        if isExpanded { return 28 }
+        if peek != nil { return 22 }
+        return contentSize.height / 2
+    }
     var bottomRadius: CGFloat { isExpanded ? 32 : (peek != nil ? 22 : 12) }
 
     var shapeSize: CGSize {
@@ -68,8 +90,8 @@ final class NotchViewModel: ObservableObject {
     func hitRect(padding: CGFloat) -> CGRect {
         let s = shapeSize
         return CGRect(x: screenFrame.midX - s.width / 2 - padding,
-                      y: screenFrame.maxY - s.height - padding,
+                      y: screenFrame.maxY - topInset - s.height - padding,
                       width: s.width + padding * 2,
-                      height: s.height + padding + 4)
+                      height: s.height + padding + (isIsland ? padding : 4))
     }
 }

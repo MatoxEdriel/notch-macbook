@@ -83,20 +83,15 @@ final class NotchController {
     private var monitors: [Any] = []
     private var collapseWork: DispatchWorkItem?
 
-    init(music: MusicManager, clipboard: ClipboardManager, docker: DockerManager,
+    init(screen: NSScreen, music: MusicManager, clipboard: ClipboardManager, docker: DockerManager,
          notes: NotesStore, calculator: CalculatorModel, settings: AppSettings) {
-        let (screen, notchSize) = Self.detectNotch()
-        vm = NotchViewModel(music: music, notchSize: notchSize, screenFrame: screen.frame)
+        let g = Self.geometry(for: screen)
+        vm = NotchViewModel(music: music, style: g.style, notchSize: g.size, screenFrame: screen.frame, topInset: g.topInset)
 
         let host = FirstMouseHostingView(rootView: NotchView(vm: vm, music: music, clipboard: clipboard, docker: docker,
                                                       notes: notes, calculator: calculator, settings: settings))
         host.sizingOptions = []
         panel.contentView = host
-
-        vm.onExpandedChange = { [weak docker, weak settings] open in
-            docker?.setWatching(open && settings?.dockerEnabled == true)
-        }
-        clipboard.onNewItem = { [weak vm] item in vm?.showPeek(item) }
 
         sensor.onEnter = { [weak self] in
             MainActor.assumeIsolated { self?.sensorEntered() }
@@ -122,33 +117,35 @@ final class NotchController {
         handleMouse()
     }
 
-    func relayout() {
-        let (screen, notchSize) = Self.detectNotch()
-        vm.notchSize = notchSize
-        vm.screenFrame = screen.frame
-        layout(on: screen)
-        updateSensor()
+    func tearDown() {
+        collapseWork?.cancel()
+        removeMouseMonitors()
+        vmObserver = nil
+        sensor.orderOut(nil)
+        panel.orderOut(nil)
     }
 
     private func layout(on screen: NSScreen) {
         let w = vm.expandedSize.width + 120
-        let h = vm.expandedSize.height + 60
+        let h = vm.expandedSize.height + 60 + vm.topInset
         let frame = NSRect(x: screen.frame.midX - w / 2, y: screen.frame.maxY - h, width: w, height: h)
         panel.setFrame(frame, display: true)
     }
 
-    static func detectNotch() -> (NSScreen, CGSize) {
-        let screen = NSScreen.screens.first(where: { $0.safeAreaInsets.top > 0 })
-            ?? NSScreen.main ?? NSScreen.screens[0]
+    static func style(safeTop: CGFloat, hasAuxAreas: Bool) -> NotchViewModel.Style {
+        safeTop > 0 && hasAuxAreas ? .notch : .island
+    }
 
-        if screen.safeAreaInsets.top > 0,
-           let left = screen.auxiliaryTopLeftArea,
-           let right = screen.auxiliaryTopRightArea {
+    static func geometry(for screen: NSScreen) -> (style: NotchViewModel.Style, size: CGSize, topInset: CGFloat) {
+        let left = screen.auxiliaryTopLeftArea
+        let right = screen.auxiliaryTopRightArea
+        if style(safeTop: screen.safeAreaInsets.top, hasAuxAreas: left != nil && right != nil) == .notch,
+           let left, let right {
             let width = screen.frame.width - left.width - right.width
-            return (screen, CGSize(width: width, height: screen.safeAreaInsets.top))
+            return (.notch, CGSize(width: width, height: screen.safeAreaInsets.top), 0)
         }
-        let menuBar = screen.frame.maxY - screen.visibleFrame.maxY
-        return (screen, CGSize(width: 190, height: max(menuBar, NSStatusBar.system.thickness, 24)))
+        let menuBar = max(screen.frame.maxY - screen.visibleFrame.maxY, 0)
+        return (.island, NotchViewModel.islandIdleSize, menuBar + 8)
     }
 
 
